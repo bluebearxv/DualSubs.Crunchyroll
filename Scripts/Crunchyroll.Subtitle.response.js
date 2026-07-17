@@ -104,11 +104,21 @@
     var index;
     var match;
     var pattern;
+    var beginMarker;
+    var endMarker;
+    var beginPosition;
+    var endPosition;
+    var previousEnd = -1;
     var allMarkers = output.match(/__CRDS_\d+_(?:BEGIN|END)__/g) || [];
     if (allMarkers.length !== items.length * 2) return null;
     for (index = 0; index < items.length; index += 1) {
-      if (output.split("__CRDS_" + index + "_BEGIN__").length !== 2 ||
-          output.split("__CRDS_" + index + "_END__").length !== 2) return null;
+      beginMarker = "__CRDS_" + index + "_BEGIN__";
+      endMarker = "__CRDS_" + index + "_END__";
+      if (output.split(beginMarker).length !== 2 || output.split(endMarker).length !== 2) return null;
+      beginPosition = output.indexOf(beginMarker);
+      endPosition = output.indexOf(endMarker);
+      if (beginPosition <= previousEnd || endPosition <= beginPosition) return null;
+      previousEnd = endPosition + endMarker.length;
       pattern = new RegExp(
         "__CRDS_" + index + "_BEGIN__\\s*([\\s\\S]*?)\\s*__CRDS_" + index + "_END__"
       );

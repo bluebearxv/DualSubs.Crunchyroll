@@ -334,6 +334,24 @@ Deno.test("rejects a Google batch containing duplicate boundary markers", async 
   assertEquals(result.body, body);
 });
 
+Deno.test("rejects crossed Google batch boundaries", async () => {
+  const body = assWithDialogues(["Hello world", "Goodbye world"]);
+  const crossed = [
+    "__CRDS_0_BEGIN__",
+    "你好世界",
+    "__CRDS_1_BEGIN__",
+    "再见世界",
+    "__CRDS_0_END__",
+    "__CRDS_1_END__",
+  ].join("\n");
+  const result = await runScript({
+    body,
+    rawResponseBody: googleBodyFromText(crossed),
+  });
+
+  assertEquals(result.body, body);
+});
+
 Deno.test("does not translate ASS vector drawing commands", async () => {
   const drawing = "{\\p1}m 0 0 l 100 100{\\p0}";
   const body = assWithDialogues([drawing]);
