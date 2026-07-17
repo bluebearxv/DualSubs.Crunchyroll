@@ -1,13 +1,18 @@
 function assertMatch(actual, expected, message) {
   if (!expected.test(actual)) {
-    throw new Error(message || `Expected ${JSON.stringify(actual)} to match ${expected}`);
+    throw new Error(
+      message || `Expected ${JSON.stringify(actual)} to match ${expected}`,
+    );
   }
 }
 
 function assertEquals(actual, expected, message) {
   if (actual !== expected) {
     throw new Error(
-      message || `Expected ${JSON.stringify(actual)} to equal ${JSON.stringify(expected)}`,
+      message ||
+        `Expected ${JSON.stringify(actual)} to equal ${
+          JSON.stringify(expected)
+        }`,
     );
   }
 }
@@ -32,18 +37,25 @@ async function runScript({
   httpError = false,
   rawResponseBody = null,
 }) {
-  const source = await Deno.readTextFile("Scripts/Crunchyroll.Subtitle.response.js");
+  const source = await Deno.readTextFile(
+    "Scripts/Crunchyroll.Subtitle.response.js",
+  );
   const requests = [];
   const writes = [];
 
   return await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("Shadowrocket script did not call $done")), 1000);
+    const timer = setTimeout(
+      () => reject(new Error("Shadowrocket script did not call $done")),
+      1000,
+    );
     const httpClient = {
       get(request, callback) {
         const url = typeof request === "string" ? request : request.url;
         requests.push(url);
         if (httpError) {
-          queueMicrotask(() => callback(new Error("network failed"), null, null));
+          queueMicrotask(() =>
+            callback(new Error("network failed"), null, null)
+          );
           return;
         }
         const sourceText = new URL(url).searchParams.get("q");
@@ -91,7 +103,9 @@ function assWithDialogues(texts) {
     "[Events]",
     "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ...texts.map((text, index) =>
-      `Dialogue: 0,0:00:${String(index).padStart(2, "0")}.00,0:00:${String(index + 1).padStart(2, "0")}.00,Default,,0,0,0,,${text}`
+      `Dialogue: 0,0:00:${String(index).padStart(2, "0")}.00,0:00:${
+        String(index + 1).padStart(2, "0")
+      }.00,Default,,0,0,0,,${text}`
     ),
     "",
   ].join("\n");
@@ -140,11 +154,17 @@ Deno.test("translates eligible Events dialogue while preserving ASS fields", asy
   assertMatch(result.body, /Signs,,0,0,0,,DO NOT TRANSLATE/);
   assertEquals(result.body.includes("DO NOT TRANSLATE\\N"), false);
   assertEquals(result.body.includes("{\\b1}{\\b0}\\N"), false);
-  assertEquals(result.requests.length, 1, "all eligible dialogue should share one batch request");
+  assertEquals(
+    result.requests.length,
+    1,
+    "all eligible dialogue should share one batch request",
+  );
 });
 
 Deno.test("preserves BOM, CRLF, sections, timing, and original formatting", async () => {
-  const fixture = await Deno.readTextFile("Tests/fixtures/crunchyroll-sample.ass");
+  const fixture = await Deno.readTextFile(
+    "Tests/fixtures/crunchyroll-sample.ass",
+  );
   const body = `\uFEFF${fixture.replaceAll("\n", "\r\n")}`;
   const result = await runScript({
     body,
@@ -156,10 +176,17 @@ Deno.test("preserves BOM, CRLF, sections, timing, and original formatting", asyn
   });
 
   assertEquals(result.body.charCodeAt(0), 0xfeff);
-  assertEquals(/(^|[^\r])\n/.test(result.body), false, "must not introduce bare LF endings");
+  assertEquals(
+    /(^|[^\r])\n/.test(result.body),
+    false,
+    "must not introduce bare LF endings",
+  );
   assertMatch(result.body, /\[V4\+ Styles\]\r\n/);
   assertMatch(result.body, /0:00:01\.00,0:00:04\.00,Default,,0,0,0,,/);
-  assertMatch(result.body, /\{\\i1\}First line\\NSecond line\{\\i0\}\\N丙\\N丁/);
+  assertMatch(
+    result.body,
+    /\{\\i1\}First line\\NSecond line\{\\i0\}\\N丙\\N丁/,
+  );
 });
 
 Deno.test("deduplicates dialogue and reuses its persistent translation cache", async () => {
@@ -169,8 +196,16 @@ Deno.test("deduplicates dialogue and reuses its persistent translation cache", a
   const first = await runScript({ body, dictionary: { [source]: translated } });
 
   assertEquals(first.requests.length, 1);
-  assertEquals((new URL(first.requests[0]).searchParams.get("q").match(/Demon Emperor/g) || []).length, 1);
-  assertEquals(first.writes.length, 1, "successful translations must update persistent cache");
+  assertEquals(
+    (new URL(first.requests[0]).searchParams.get("q").match(/Demon Emperor/g) ||
+      []).length,
+    1,
+  );
+  assertEquals(
+    first.writes.length,
+    1,
+    "successful translations must update persistent cache",
+  );
   const saved = JSON.parse(first.writes[0].value);
   assertEquals(saved.version, 1);
   assertEquals(saved.entries.length, 1);
@@ -178,7 +213,11 @@ Deno.test("deduplicates dialogue and reuses its persistent translation cache", a
   assertEquals(saved.entries[0].translation, translated);
 
   const second = await runScript({ body, storedCache: first.writes[0].value });
-  assertEquals(second.requests.length, 0, "cache hit must avoid Google request");
+  assertEquals(
+    second.requests.length,
+    0,
+    "cache hit must avoid Google request",
+  );
   assertMatch(second.body, new RegExp(`${source}\\\\N${translated}`, "g"));
 });
 
@@ -186,22 +225,35 @@ Deno.test("splits oversized translation input into bounded multi-dialogue reques
   const texts = [];
   const dictionary = {};
   for (let index = 0; index < 40; index += 1) {
-    const text = `Dialogue number ${index} ${"long subtitle text ".repeat(12)}`.trim();
+    const text = `Dialogue number ${index} ${"long subtitle text ".repeat(12)}`
+      .trim();
     texts.push(text);
     dictionary[text] = `字幕 ${index}`;
   }
 
   const result = await runScript({ body: assWithDialogues(texts), dictionary });
 
-  assertEquals(result.requests.length > 1, true, "large subtitle must use multiple batches");
+  assertEquals(
+    result.requests.length > 1,
+    true,
+    "large subtitle must use multiple batches",
+  );
   assertEquals(result.requests.every((url) => url.length <= 6000), true);
-  assertEquals(result.requests.length < texts.length, true, "batching must not degrade to one request per line");
+  assertEquals(
+    result.requests.length < texts.length,
+    true,
+    "batching must not degrade to one request per line",
+  );
 });
 
 Deno.test("bounds cache size and evicts the oldest entry", async () => {
   const entries = [];
   for (let index = 0; index < 500; index += 1) {
-    entries.push({ source: `old ${index}`, translation: `旧 ${index}`, used: index + 1 });
+    entries.push({
+      source: `old ${index}`,
+      translation: `旧 ${index}`,
+      used: index + 1,
+    });
   }
   const source = "A newly translated subtitle";
   const result = await runScript({
@@ -222,7 +274,11 @@ Deno.test("returns original playable ASS when Google fails or loses batch marker
   const invalidJson = await runScript({ body, rawResponseBody: "not-json" });
   const damagedMarkers = await runScript({
     body,
-    rawResponseBody: JSON.stringify([[["你好世界", "Hello world", null, null, 3]], null, "en"]),
+    rawResponseBody: JSON.stringify([
+      [["你好世界", "Hello world", null, null, 3]],
+      null,
+      "en",
+    ]),
   });
 
   assertEquals(networkFailure.body, body);

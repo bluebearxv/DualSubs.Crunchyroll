@@ -1,0 +1,131 @@
+# DualSubs.Crunchyroll
+
+一个完全独立的 Shadowrocket 模块：拦截 Crunchyroll iOS App 的英文 ASS 字幕，通过 Google Translate 生成中英双语字幕。
+
+本项目不修改、不依赖 DualSubs Universal。
+
+## 安装
+
+Shadowrocket 模块 URL：
+
+```text
+https://cdn.jsdelivr.net/gh/bluebearxv/DualSubs.Crunchyroll@main/DualSubs.Crunchyroll.srmodule
+```
+
+在 Shadowrocket 中依次打开：
+
+```text
+配置
+↓
+模块
+↓
++
+↓
+URL 导入
+```
+
+粘贴上面的 URL，导入并启用模块。
+
+## 使用前准备
+
+1. 在 Shadowrocket 当前配置中启用 HTTPS 解密。
+2. 安装并信任 Shadowrocket CA 证书。
+3. 确认模块已启用。
+4. 打开 Crunchyroll iOS App，播放带英文字幕的视频。
+
+模块仅处理以下已确认链路：
+
+```text
+Host: vod-fy-mod.crunchyrollcdn.com
+Path: *subtitle-*.ass
+Format: ASS
+```
+
+MITM 范围为 `*.crunchyrollcdn.com`。
+
+## 工作方式
+
+模块只处理 ASS 文件 `[Events]` 中的 `Dialogue:`：
+
+```text
+Demon Emperor Arago once emerged from another world
+```
+
+返回：
+
+```text
+Demon Emperor Arago once emerged from another world\N恶魔皇帝阿拉戈曾经从另一个世界出现
+```
+
+其中 `\N` 是 ASS 的换行符。播放器显示为上下两行英文和中文。
+
+脚本会保留：
+
+- `[Script Info]`、`[V4+ Styles]` 和其他 ASS 区块；
+- 字体、样式、时间轴、位置和前九个 `Dialogue` 字段；
+- 字幕正文中的逗号；
+- 原始 `\N`、斜体、粗体和其他 `{...}` ASS 标签。
+
+以下内容不会翻译：
+
+- `Style` 为 `Signs` 的字幕；
+- 空字幕；
+- 只有 ASS 标签、没有可见英文的字幕。
+
+## 批量翻译与缓存
+
+脚本不会为每条字幕单独请求 Google。它会：
+
+1. 对相同英文字幕去重；
+2. 按安全 URL 长度将多条字幕组成批次；
+3. 依次请求 Google Translate；
+4. 将成功译文写入 Shadowrocket 持久化缓存；
+5. 最多保留 500 条最近使用的译文。
+
+翻译接口：
+
+```text
+https://translate.googleapis.com/translate_a/single
+```
+
+参数为 `client=gtx`、`sl=en`、`tl=zh-CN`、`dt=t`。
+
+## 隐私说明
+
+需要翻译的可见英文字幕文本会发送给 Google Translate。脚本不会保存或发送 Crunchyroll Cookie、账号、请求头或完整播放 URL。
+
+缓存只保存英文文本和对应中文译文，存放在 Shadowrocket 的 `$persistentStore` 中。
+
+## 失败处理
+
+Google 请求失败、返回无效 JSON、批次边界损坏或 ASS 无法安全处理时，脚本会保留原始英文字幕。翻译故障不应阻止视频继续播放。
+
+Google 的免费 GTX 接口没有稳定性或译文措辞保证，可能遇到限流、网络失败或接口变化。机器翻译结果也可能随时间变化。
+
+## 验证
+
+本仓库使用 Deno 的内置测试器，不需要安装依赖：
+
+```bash
+deno task test
+deno check Scripts/Crunchyroll.Subtitle.response.js
+```
+
+测试覆盖模块格式、ASS 正文逗号、样式过滤、标签与换行保留、BOM/CRLF、批量请求、去重、缓存上限和故障回退。
+
+目标抓包文件名为 `subtitle-494699-en-US-1767648112.ass`。仅凭文件名无法重建其中动态 CDN 路径，公开检索也未找到该完整对象，因此仓库提供的是包含已确认目标句的 Crunchyroll 格式最小 fixture，不宣称保存了完整抓包文件。确定性测试使用固定模拟译文；在线冒烟测试只验证 Google 接口、简体中文输出和批次边界，因为实时机器翻译措辞可能变化。
+
+## 排障
+
+- **字幕完全没有变化**：确认模块已启用、HTTPS 解密已开启并且 CA 证书已安装和信任。
+- **只有英文**：Google 接口可能暂时不可达或批次响应无法验证；脚本会安全回退到英文。
+- **首次播放较慢**：首次出现的字幕需要联网翻译；缓存命中后不会重复请求。
+- **更新没有立即生效**：jsDelivr 可能仍在使用缓存，稍后重新更新模块。
+
+## 卸载
+
+在 Shadowrocket 的“配置 → 模块”中停用或删除 `DualSubs.Crunchyroll`。如不再使用任何 HTTPS 解密模块，可自行关闭 HTTPS 解密；不要在仍使用其他 MITM 模块时误删其证书配置。
+
+## License
+
+[MIT](LICENSE)
