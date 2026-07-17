@@ -22,10 +22,10 @@ DualSubs.Crunchyroll/
 │   └── specs/
 ├── README.md
 ├── LICENSE
-└── package.json
+└── deno.json
 ```
 
-`Tests`, `package.json`, and the design/plan documents support local verification only. The production module consists solely of the `.srmodule` file and the response script.
+`Tests`, `deno.json`, and the design/plan documents support local verification only. The production module consists solely of the `.srmodule` file and the response script.
 
 ## Repository Visibility and Distribution
 
@@ -120,7 +120,7 @@ If persistent storage is unavailable or contains invalid JSON, the script contin
 
 ## Testing
 
-The production script will expose no Node dependency. A Node test harness will evaluate it in a VM with mocks for `$response`, `$httpClient.get`, `$persistentStore`, and `$done`.
+The production script will expose no Deno dependency. A Deno test harness will evaluate it in a sandboxed function with mocks for `$response`, `$httpClient.get`, `$persistentStore`, and `$done`.
 
 Automated coverage will verify:
 

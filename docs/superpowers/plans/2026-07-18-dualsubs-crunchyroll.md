@@ -4,9 +4,9 @@
 
 **Goal:** Publish a standalone Shadowrocket module that converts intercepted Crunchyroll English ASS subtitles into playable English-Chinese bilingual ASS subtitles.
 
-**Architecture:** A single ES5-compatible Shadowrocket response script parses ASS events, batches unique visible dialogue through Google Translate, caches translations in `$persistentStore`, and reconstructs only eligible `Dialogue:` text. A Node VM test harness supplies Shadowrocket API mocks without introducing Node APIs into production code.
+**Architecture:** A single ES5-compatible Shadowrocket response script parses ASS events, batches unique visible dialogue through Google Translate, caches translations in `$persistentStore`, and reconstructs only eligible `Dialogue:` text. A Deno sandbox test harness supplies Shadowrocket API mocks without introducing Deno APIs into production code.
 
-**Tech Stack:** Shadowrocket module syntax and JavaScript API, ES5 JavaScript, Node.js built-in test runner/VM, Google Translate GTX endpoint, Git, GitHub CLI, jsDelivr.
+**Tech Stack:** Shadowrocket module syntax and JavaScript API, ES5 JavaScript, Deno built-in test runner, Google Translate GTX endpoint, Git, GitHub CLI, jsDelivr.
 
 ---
 
@@ -14,16 +14,16 @@
 
 - `DualSubs.Crunchyroll.srmodule`: module metadata, response matcher, script URL, and MITM hostname.
 - `Scripts/Crunchyroll.Subtitle.response.js`: complete production runtime.
-- `Tests/Crunchyroll.Subtitle.response.test.js`: VM harness and behavioral tests.
+- `Tests/Crunchyroll.Subtitle.response.test.js`: sandbox harness and behavioral tests.
 - `Tests/fixtures/crunchyroll-sample.ass`: representative captured-format ASS fixture with the required sentence.
-- `package.json`: dependency-free test command and project metadata.
+- `deno.json`: dependency-free test command and project metadata.
 - `README.md`: installation, privacy, behavior, failure modes, and validation instructions.
 - `LICENSE`: MIT license.
 
 ### Task 1: Verify Runtime Contracts and Add Failing Module Tests
 
 **Files:**
-- Create: `package.json`
+- Create: `deno.json`
 - Create: `Tests/Crunchyroll.Subtitle.response.test.js`
 - Test: `Tests/Crunchyroll.Subtitle.response.test.js`
 
@@ -35,19 +35,15 @@ Search primary/runtime-relevant sources for the current response script rule fie
 
 ```json
 {
-  "name": "dualsubs-crunchyroll",
-  "version": "1.0.0",
-  "private": false,
-  "scripts": {
-    "test": "node --test Tests/*.test.js"
-  },
-  "license": "MIT"
+  "tasks": {
+    "test": "deno test --allow-read Tests/"
+  }
 }
 ```
 
 - [ ] **Step 3: Write a failing module contract test**
 
-Add a Node test that reads `DualSubs.Crunchyroll.srmodule` and asserts:
+Add a Deno test that reads `DualSubs.Crunchyroll.srmodule` and asserts:
 
 ```js
 assert.match(moduleText, /^#!name=DualSubs\.Crunchyroll$/m);
@@ -63,14 +59,14 @@ assert.match(moduleText, /^hostname = %APPEND% \*\.crunchyrollcdn\.com$/m);
 
 - [ ] **Step 4: Run the test and verify RED**
 
-Run: `npm test`
+Run: `deno task test`
 
 Expected: FAIL because `DualSubs.Crunchyroll.srmodule` does not exist.
 
 - [ ] **Step 5: Commit the red test**
 
 ```bash
-git add package.json Tests/Crunchyroll.Subtitle.response.test.js
+git add deno.json Tests/Crunchyroll.Subtitle.response.test.js
 git commit -m "test: define Shadowrocket module contract"
 ```
 
@@ -98,7 +94,7 @@ hostname = %APPEND% *.crunchyrollcdn.com
 
 - [ ] **Step 2: Run the module contract test**
 
-Run: `npm test`
+Run: `deno task test`
 
 Expected: PASS for the module contract; runtime tests are not present yet.
 
@@ -139,7 +135,7 @@ Dialogue: 0,0:00:10.00,0:00:12.00,Signs,,0,0,0,,DO NOT TRANSLATE
 
 - [ ] **Step 2: Add a VM harness**
 
-Implement `runScript({ body, translations, storedCache, httpError })` in the test file. It must execute the production file with `vm.runInNewContext`, capture every requested URL, emulate `get/read/write`, and resolve when `$done` is called.
+Implement `runScript({ body, translations, storedCache, httpError })` in the test file. It must load the production source into a generated `AsyncFunction`, inject only the Shadowrocket mocks, capture every requested URL, emulate `get/read/write`, and resolve when `$done` is called.
 
 - [ ] **Step 3: Add failing parser tests**
 
@@ -157,7 +153,7 @@ Also assert that metadata before `[Events]`, timestamps, nine event metadata fie
 
 - [ ] **Step 4: Run the tests and verify RED**
 
-Run: `npm test`
+Run: `deno task test`
 
 Expected: FAIL because `Scripts/Crunchyroll.Subtitle.response.js` does not exist.
 
@@ -215,7 +211,7 @@ Assert one request serves multiple unique dialogues, repeated source text is req
 
 - [ ] **Step 5: Run all tests and verify GREEN**
 
-Run: `npm test`
+Run: `deno task test`
 
 Expected: all module, parsing, batching, cache, and fallback tests PASS.
 
@@ -246,9 +242,9 @@ Document the jsDelivr URL, Shadowrocket path `配置 → 模块 → + → URL �
 Run:
 
 ```bash
-npm test
+deno task test
 git diff --check
-node --check Scripts/Crunchyroll.Subtitle.response.js
+deno check Scripts/Crunchyroll.Subtitle.response.js
 ```
 
 Expected: all tests PASS, no whitespace errors, and syntax check exits zero.
@@ -264,7 +260,7 @@ Run tracked-file and sensitive-pattern checks. Confirm there are no environment 
 - [ ] **Step 6: Commit**
 
 ```bash
-git add README.md LICENSE package.json
+git add README.md LICENSE deno.json
 git commit -m "docs: add installation and privacy guidance"
 ```
 
