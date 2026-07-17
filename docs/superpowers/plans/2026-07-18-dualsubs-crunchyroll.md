@@ -15,6 +15,7 @@
 - `DualSubs.Crunchyroll.srmodule`: module metadata, response matcher, script URL, and MITM hostname.
 - `Scripts/Crunchyroll.Subtitle.response.js`: complete production runtime.
 - `Tests/Crunchyroll.Subtitle.response.test.js`: sandbox harness and behavioral tests.
+- `Tests/google-live-smoke.js`: reproducible live Google batch-contract check.
 - `Tests/fixtures/crunchyroll-sample.ass`: representative captured-format ASS fixture with the required sentence.
 - `deno.json`: dependency-free test command and project metadata.
 - `README.md`: installation, privacy, behavior, failure modes, and validation instructions.

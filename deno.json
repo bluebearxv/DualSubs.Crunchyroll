@@ -1,5 +1,6 @@
 {
   "tasks": {
-    "test": "deno test --allow-read Tests/"
+    "test": "deno test --allow-read Tests/",
+    "test:live": "deno run --allow-net=translate.googleapis.com Tests/google-live-smoke.js"
   }
 }

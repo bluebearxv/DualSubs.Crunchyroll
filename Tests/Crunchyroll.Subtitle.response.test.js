@@ -30,6 +30,10 @@ function makeGoogleBody(source, dictionary) {
   return JSON.stringify([[[translated, source, null, null, 3]], null, "en"]);
 }
 
+function googleBodyFromText(translated, source = "source") {
+  return JSON.stringify([[[translated, source, null, null, 3]], null, "en"]);
+}
+
 async function runScript({
   body,
   dictionary = {},
@@ -284,4 +288,57 @@ Deno.test("returns original playable ASS when Google fails or loses batch marker
   assertEquals(networkFailure.body, body);
   assertEquals(invalidJson.body, body);
   assertEquals(damagedMarkers.body, body);
+});
+
+Deno.test("skips a single dialogue that cannot fit inside the safe Google URL", async () => {
+  const body = assWithDialogues([`Long subtitle ${"word ".repeat(2000)}`]);
+  const result = await runScript({ body, httpError: true });
+
+  assertEquals(result.requests.length, 0);
+  assertEquals(result.body, body);
+});
+
+Deno.test("preserves CR-only and mixed line endings per original line", async () => {
+  const source = "Hello world";
+  const body = [
+    "[Script Info]\r",
+    "ScriptType: v4.00+\n",
+    "[Events]\r\n",
+    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r",
+    `Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,${source}\n`,
+  ].join("");
+  const expected = body.replace(`${source}\n`, `${source}\\N你好世界\n`);
+  const result = await runScript({
+    body,
+    dictionary: { [source]: "你好世界" },
+  });
+
+  assertEquals(result.body, expected);
+});
+
+Deno.test("rejects a Google batch containing duplicate boundary markers", async () => {
+  const body = assWithDialogues(["Hello world"]);
+  const polluted = [
+    "__CRDS_0_BEGIN__",
+    "你好世界",
+    "__CRDS_0_END__",
+    "__CRDS_0_BEGIN__",
+    "污染内容",
+    "__CRDS_0_END__",
+  ].join("\n");
+  const result = await runScript({
+    body,
+    rawResponseBody: googleBodyFromText(polluted),
+  });
+
+  assertEquals(result.body, body);
+});
+
+Deno.test("does not translate ASS vector drawing commands", async () => {
+  const drawing = "{\\p1}m 0 0 l 100 100{\\p0}";
+  const body = assWithDialogues([drawing]);
+  const result = await runScript({ body, httpError: true });
+
+  assertEquals(result.requests.length, 0);
+  assertEquals(result.body, body);
 });

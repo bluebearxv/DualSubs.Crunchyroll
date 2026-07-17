@@ -16,7 +16,8 @@ DualSubs.Crunchyroll/
 ├── Tests/
 │   ├── fixtures/
 │   │   └── crunchyroll-sample.ass
-│   └── Crunchyroll.Subtitle.response.test.js
+│   ├── Crunchyroll.Subtitle.response.test.js
+│   └── google-live-smoke.js
 ├── docs/superpowers/
 │   ├── plans/
 │   └── specs/
@@ -96,7 +97,7 @@ Events are skipped when:
 
 The original subtitle text is never rewritten. The translated line is appended after the literal ASS line break `\N`. ASS override blocks such as `{\i1}`, `{\b1}`, positioning tags, drawing tags, and original `\N` breaks remain untouched in the English text.
 
-For translation input, override blocks are removed from visible prose and ASS escapes are replaced with protected tokens. After translation, protected line breaks are restored. Formatting control codes are not sent to Google and cannot be corrupted by it.
+For translation input, override blocks are removed from visible prose, `\N` becomes a real line break, and `\h` becomes a normal space. Formatting control codes are not sent to Google and cannot be corrupted by it. ASS vector drawing spans enabled by `\p1` or higher are excluded from translation until `\p0` disables drawing mode.
 
 ## Batched Translation
 

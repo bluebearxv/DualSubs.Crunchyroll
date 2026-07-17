@@ -26,8 +26,25 @@
   }
 
   function visibleText(text) {
-    return text
-      .replace(/\{[^}]*\}/g, "")
+    var output = "";
+    var drawing = false;
+    var lastIndex = 0;
+    var overridePattern = /\{([^}]*)\}/g;
+    var overrideMatch;
+    var drawingPattern;
+    var drawingMatch;
+
+    while ((overrideMatch = overridePattern.exec(text)) !== null) {
+      if (!drawing) output += text.slice(lastIndex, overrideMatch.index);
+      drawingPattern = /\\p(\d+)/gi;
+      while ((drawingMatch = drawingPattern.exec(overrideMatch[1])) !== null) {
+        drawing = Number(drawingMatch[1]) > 0;
+      }
+      lastIndex = overridePattern.lastIndex;
+    }
+    if (!drawing) output += text.slice(lastIndex);
+
+    return output
       .replace(/\\[Nn]/g, "\n")
       .replace(/\\h/g, " ")
       .replace(/\\[ibu](?:0|1)?/gi, "")
@@ -57,6 +74,7 @@
     var current = [];
     var index;
     for (index = 0; index < items.length; index += 1) {
+      if (makeURL(makePayload([items[index]])).length > MAX_URL_LENGTH) continue;
       if (current.length && makeURL(makePayload(current.concat([items[index]]))).length > MAX_URL_LENGTH) {
         batches.push(current);
         current = [];
@@ -86,7 +104,11 @@
     var index;
     var match;
     var pattern;
+    var allMarkers = output.match(/__CRDS_\d+_(?:BEGIN|END)__/g) || [];
+    if (allMarkers.length !== items.length * 2) return null;
     for (index = 0; index < items.length; index += 1) {
+      if (output.split("__CRDS_" + index + "_BEGIN__").length !== 2 ||
+          output.split("__CRDS_" + index + "_END__").length !== 2) return null;
       pattern = new RegExp(
         "__CRDS_" + index + "_BEGIN__\\s*([\\s\\S]*?)\\s*__CRDS_" + index + "_END__"
       );
@@ -147,10 +169,39 @@
     }
   }
 
+  function splitLines(text) {
+    var result = { lines: [], endings: [] };
+    var start = 0;
+    var index = 0;
+    var ending;
+    while (index < text.length) {
+      if (text.charAt(index) !== "\r" && text.charAt(index) !== "\n") {
+        index += 1;
+        continue;
+      }
+      result.lines.push(text.slice(start, index));
+      if (text.charAt(index) === "\r" && text.charAt(index + 1) === "\n") {
+        ending = "\r\n";
+        index += 2;
+      } else {
+        ending = text.charAt(index);
+        index += 1;
+      }
+      result.endings.push(ending);
+      start = index;
+    }
+    if (start < text.length || !result.lines.length) {
+      result.lines.push(text.slice(start));
+      result.endings.push("");
+    }
+    return result;
+  }
+
   var hasBom = originalBody.charCodeAt(0) === 0xfeff;
   var body = hasBom ? originalBody.slice(1) : originalBody;
-  var lineEnding = body.indexOf("\r\n") !== -1 ? "\r\n" : "\n";
-  var lines = body.split(/\r\n|\n|\r/);
+  var split = splitLines(body);
+  var lines = split.lines;
+  var lineEndings = split.endings;
   var records = [];
   var unique = [];
   var seen = Object.create(null);
@@ -207,6 +258,7 @@
     var index;
     var record;
     var translation;
+    var rebuilt = "";
     for (index = 0; index < records.length; index += 1) {
       record = records[index];
       translation = translations[record.source];
@@ -216,7 +268,10 @@
         "\\N" + translation.replace(/\r\n|\r|\n/g, "\\N");
     }
     saveCache(cache);
-    $done({ body: (hasBom ? "\uFEFF" : "") + lines.join(lineEnding) });
+    for (index = 0; index < lines.length; index += 1) {
+      rebuilt += lines[index] + lineEndings[index];
+    }
+    $done({ body: (hasBom ? "\uFEFF" : "") + rebuilt });
   }
 
   function nextBatch() {

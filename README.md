@@ -109,9 +109,10 @@ Google 的免费 GTX 接口没有稳定性或译文措辞保证，可能遇到�
 ```bash
 deno task test
 deno check Scripts/Crunchyroll.Subtitle.response.js
+deno task test:live
 ```
 
-测试覆盖模块格式、ASS 正文逗号、样式过滤、标签与换行保留、BOM/CRLF、批量请求、去重、缓存上限和故障回退。
+前两条命令执行离线确定性测试与语法检查；`test:live` 会真实连接 Google Translate。测试覆盖模块格式、ASS 正文逗号、样式过滤、标签与逐行换行符保留、drawing 过滤、批量请求、去重、缓存上限和故障回退。
 
 目标抓包文件名为 `subtitle-494699-en-US-1767648112.ass`。仅凭文件名无法重建其中动态 CDN 路径，公开检索也未找到该完整对象，因此仓库提供的是包含已确认目标句的 Crunchyroll 格式最小 fixture，不宣称保存了完整抓包文件。确定性测试使用固定模拟译文；在线冒烟测试只验证 Google 接口、简体中文输出和批次边界，因为实时机器翻译措辞可能变化。
 
