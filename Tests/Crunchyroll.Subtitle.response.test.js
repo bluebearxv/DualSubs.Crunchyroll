@@ -25,7 +25,13 @@ function makeGoogleBody(source, dictionary) {
   return JSON.stringify([[[translated, source, null, null, 3]], null, "en"]);
 }
 
-async function runScript({ body, dictionary = {}, storedCache = null, httpError = false }) {
+async function runScript({
+  body,
+  dictionary = {},
+  storedCache = null,
+  httpError = false,
+  rawResponseBody = null,
+}) {
   const source = await Deno.readTextFile("Scripts/Crunchyroll.Subtitle.response.js");
   const requests = [];
   const writes = [];
@@ -41,7 +47,9 @@ async function runScript({ body, dictionary = {}, storedCache = null, httpError 
           return;
         }
         const sourceText = new URL(url).searchParams.get("q");
-        const responseBody = makeGoogleBody(sourceText, dictionary);
+        const responseBody = rawResponseBody === null
+          ? makeGoogleBody(sourceText, dictionary)
+          : rawResponseBody;
         queueMicrotask(() => callback(null, { status: 200 }, responseBody));
       },
     };
@@ -73,6 +81,20 @@ async function runScript({ body, dictionary = {}, storedCache = null, httpError 
       reject(error);
     }
   });
+}
+
+function assWithDialogues(texts) {
+  return [
+    "[Script Info]",
+    "ScriptType: v4.00+",
+    "",
+    "[Events]",
+    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ...texts.map((text, index) =>
+      `Dialogue: 0,0:00:${String(index).padStart(2, "0")}.00,0:00:${String(index + 1).padStart(2, "0")}.00,Default,,0,0,0,,${text}`
+    ),
+    "",
+  ].join("\n");
 }
 
 Deno.test("Shadowrocket module declares the response script and MITM contract", async () => {
@@ -138,4 +160,72 @@ Deno.test("preserves BOM, CRLF, sections, timing, and original formatting", asyn
   assertMatch(result.body, /\[V4\+ Styles\]\r\n/);
   assertMatch(result.body, /0:00:01\.00,0:00:04\.00,Default,,0,0,0,,/);
   assertMatch(result.body, /\{\\i1\}First line\\NSecond line\{\\i0\}\\N丙\\N丁/);
+});
+
+Deno.test("deduplicates dialogue and reuses its persistent translation cache", async () => {
+  const source = "Demon Emperor Arago once emerged from another world";
+  const translated = "恶魔皇帝阿拉戈曾经从另一个世界出现";
+  const body = assWithDialogues([source, source]);
+  const first = await runScript({ body, dictionary: { [source]: translated } });
+
+  assertEquals(first.requests.length, 1);
+  assertEquals((new URL(first.requests[0]).searchParams.get("q").match(/Demon Emperor/g) || []).length, 1);
+  assertEquals(first.writes.length, 1, "successful translations must update persistent cache");
+  const saved = JSON.parse(first.writes[0].value);
+  assertEquals(saved.version, 1);
+  assertEquals(saved.entries.length, 1);
+  assertEquals(saved.entries[0].source, source);
+  assertEquals(saved.entries[0].translation, translated);
+
+  const second = await runScript({ body, storedCache: first.writes[0].value });
+  assertEquals(second.requests.length, 0, "cache hit must avoid Google request");
+  assertMatch(second.body, new RegExp(`${source}\\\\N${translated}`, "g"));
+});
+
+Deno.test("splits oversized translation input into bounded multi-dialogue requests", async () => {
+  const texts = [];
+  const dictionary = {};
+  for (let index = 0; index < 40; index += 1) {
+    const text = `Dialogue number ${index} ${"long subtitle text ".repeat(12)}`.trim();
+    texts.push(text);
+    dictionary[text] = `字幕 ${index}`;
+  }
+
+  const result = await runScript({ body: assWithDialogues(texts), dictionary });
+
+  assertEquals(result.requests.length > 1, true, "large subtitle must use multiple batches");
+  assertEquals(result.requests.every((url) => url.length <= 6000), true);
+  assertEquals(result.requests.length < texts.length, true, "batching must not degrade to one request per line");
+});
+
+Deno.test("bounds cache size and evicts the oldest entry", async () => {
+  const entries = [];
+  for (let index = 0; index < 500; index += 1) {
+    entries.push({ source: `old ${index}`, translation: `旧 ${index}`, used: index + 1 });
+  }
+  const source = "A newly translated subtitle";
+  const result = await runScript({
+    body: assWithDialogues([source]),
+    dictionary: { [source]: "一条新字幕" },
+    storedCache: JSON.stringify({ version: 1, sequence: 500, entries }),
+  });
+  const saved = JSON.parse(result.writes[0].value);
+
+  assertEquals(saved.entries.length, 500);
+  assertEquals(saved.entries.some((entry) => entry.source === "old 0"), false);
+  assertEquals(saved.entries.some((entry) => entry.source === source), true);
+});
+
+Deno.test("returns original playable ASS when Google fails or loses batch markers", async () => {
+  const body = assWithDialogues(["Hello world"]);
+  const networkFailure = await runScript({ body, httpError: true });
+  const invalidJson = await runScript({ body, rawResponseBody: "not-json" });
+  const damagedMarkers = await runScript({
+    body,
+    rawResponseBody: JSON.stringify([[["你好世界", "Hello world", null, null, 3]], null, "en"]),
+  });
+
+  assertEquals(networkFailure.body, body);
+  assertEquals(invalidJson.body, body);
+  assertEquals(damagedMarkers.body, body);
 });
