@@ -83,7 +83,10 @@
   }
 
   function detectSourceLanguage(url) {
-    var lower = url.toLowerCase();
+    var path = url.split(/[?#]/)[0]
+      .replace(/^[a-z][a-z0-9+.-]*:\/\/[^\/]+/i, "")
+      .toLowerCase();
+    var filename = path.slice(path.lastIndexOf("/") + 1);
     var mappings = [
       [/[^a-z0-9]en-(?:us|gb)(?=$|[^a-z0-9])/, "en"],
       [/[^a-z0-9]ja-jp(?=$|[^a-z0-9])/, "ja"],
@@ -101,10 +104,15 @@
       [/[^a-z0-9]it(?:-[a-z0-9]+)?(?=$|[^a-z0-9])/, "it"]
     ];
     var index;
-    for (index = 0; index < mappings.length; index += 1) {
-      if (mappings[index][0].test(lower)) return mappings[index][1];
+
+    function match(value) {
+      for (index = 0; index < mappings.length; index += 1) {
+        if (mappings[index][0].test("/" + value)) return mappings[index][1];
+      }
+      return "";
     }
-    return "auto";
+
+    return match(filename) || match(path) || "auto";
   }
 
   function splitLines(text) {
@@ -235,15 +243,19 @@
     var names;
     var styleIndex = -1;
     var textIndex = -1;
+    var textCount = 0;
     var index;
     if (!match) return null;
     names = match[1].split(",");
     for (index = 0; index < names.length; index += 1) {
       names[index] = names[index].trim().toLowerCase();
       if (names[index] === "style") styleIndex = index;
-      if (names[index] === "text") textIndex = index;
+      if (names[index] === "text") {
+        textIndex = index;
+        textCount += 1;
+      }
     }
-    if (textIndex < 0) return null;
+    if (textCount !== 1) return null;
     return {
       count: names.length,
       styleIndex: styleIndex,
@@ -331,8 +343,8 @@
         continue;
       }
       if (section !== "events") continue;
-      declaredFormat = parseAssFormat(split.lines[index]);
-      if (declaredFormat) {
+      if (/^\s*Format:/i.test(split.lines[index])) {
+        declaredFormat = parseAssFormat(split.lines[index]);
         format = declaredFormat;
         continue;
       }

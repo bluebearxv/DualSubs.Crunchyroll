@@ -191,6 +191,26 @@ Deno.test("detects source language from bounded URL tags and defaults to auto", 
   }
 });
 
+Deno.test("detects language from the filename before path and ignores query tags", async () => {
+  const run = await runCandidate({
+    url:
+      "https://vod-test.crunchyrollcdn.com/library/en/show-ja.ass?redirect=en-US#fr-FR",
+    body: minimalAss("Shared text"),
+    dictionary: { "Shared text": "共享文本" },
+  });
+  assertEquals(new URL(run.requests[0].url).searchParams.get("sl"), "ja");
+
+  const hostOnly = await runCandidate({
+    url: "https://vod-en.crunchyrollcdn.com/library/show.ass",
+    body: minimalAss("Shared text"),
+    dictionary: { "Shared text": "共享文本" },
+  });
+  assertEquals(
+    new URL(hostOnly.requests[0].url).searchParams.get("sl"),
+    "auto",
+  );
+});
+
 Deno.test("translates ASS text with commas while preserving tags and original line breaks", async () => {
   const body = await Deno.readTextFile(
     "Tests/fixtures/crunchyroll-tvos-sample.ass",
@@ -434,6 +454,40 @@ Deno.test("falls back to the standard ten ASS fields when Format is missing", as
     dictionary: { "Fallback text": "后备文本" },
   });
   assertMatch(run.result.body, /Fallback text\\N后备文本/);
+});
+
+Deno.test("fails open when an explicit ASS Format omits the Text field", async () => {
+  const body = [
+    "[Script Info]",
+    "[Events]",
+    "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect",
+    "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,Do not guess",
+    "",
+  ].join("\n");
+  const run = await runCandidate({
+    url: "https://vod-test.crunchyrollcdn.com/malformed-en.ass",
+    body,
+    dictionary: { "Do not guess": "不要猜测" },
+  });
+  assertEquals(Object.keys(run.result).length, 0);
+  assertEquals(run.requests.length, 0);
+});
+
+Deno.test("fails open when an ASS Format declares Text more than once", async () => {
+  const body = [
+    "[Script Info]",
+    "[Events]",
+    "Format: Start, Text, Style, Text",
+    "Dialogue: 0:00:01.00,First,Default,Second",
+    "",
+  ].join("\n");
+  const run = await runCandidate({
+    url: "https://vod-test.crunchyrollcdn.com/duplicate-en.ass",
+    body,
+    dictionary: { Second: "第二" },
+  });
+  assertEquals(Object.keys(run.result).length, 0);
+  assertEquals(run.requests.length, 0);
 });
 
 Deno.test("preserves ASS BOM and CRLF line endings", async () => {

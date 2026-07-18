@@ -63,7 +63,7 @@ https://cdn.jsdelivr.net/gh/bluebearxv/DualSubs.Crunchyroll@main/DualSubs.Crunch
 4. 强制退出 Apple TV 上的 Crunchyroll App，然后重新打开。
 5. 打开测试用的同一集，优先选择英文或日文字幕，连续播放至少 60 秒。
 6. 成功时记录实际命中的 URL、字幕扩展名是 ASS/SSA 还是 VTT/WebVTT，以及是否出现中英双语。
-7. 若仍只有英文，请保存 Shadowrocket 请求日志中的字幕或 manifest URL 和 `Content-Type`；这通常表示 tvOS 使用了尚未覆盖的 HLS 字幕 playlist/分片，下一阶段再根据真实样本增加解析，不应盲目拦截媒体流。
+7. 若仍只有英文，先检查 Shadowrocket 日志中候选响应规则是否命中。若未命中，请按“tvOS 未命中单文件 ASS/VTT 候选规则”报告，并保存字幕或 manifest URL 和 `Content-Type`，下一阶段再根据真实样本适配 HLS 字幕 playlist/分片。若已经命中，则记录脚本日志和响应格式，优先排查格式识别或 Google 翻译失败，不要直接判断为 HLS。
 8. 测试结束后停用候选模块，并重新启用稳定版，恢复平时使用模式。
 
 ## 工作方式
@@ -122,6 +122,8 @@ https://translate.googleapis.com/translate_a/single
 ## 失败处理
 
 Google 请求失败、返回无效 JSON、批次边界损坏或 ASS 无法安全处理时，脚本会保留原始英文字幕。翻译故障不应阻止视频继续播放。
+
+候选版使用 `$persistentStore` 保存译文缓存和已处理正文的指纹；如果持久化存储不可用或被清空，跨执行的重复追加保护也会随之失效。
 
 Google 的免费 GTX 接口没有稳定性或译文措辞保证，可能遇到限流、网络失败或接口变化。机器翻译结果也可能随时间变化。
 
