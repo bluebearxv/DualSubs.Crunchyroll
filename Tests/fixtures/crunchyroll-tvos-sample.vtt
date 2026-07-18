@@ -1,0 +1,19 @@
+WEBVTT - Crunchyroll sample
+
+STYLE
+::cue(.speaker) { color: lime; }
+
+REGION
+id:main
+width:80%
+
+NOTE keep this comment unchanged
+
+cue-1
+00:00:01.000 --> 00:00:04.000 line:90% align:center
+<v Narrator>Hello world</v>
+
+00:00:05.000 --> 00:00:09.000 position:20%
+First line
+<i>Second line</i>
+
