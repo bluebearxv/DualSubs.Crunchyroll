@@ -43,6 +43,29 @@ Format: ASS
 
 MITM 范围为 `*.crunchyrollcdn.com`。
 
+## tvOS Candidate（实验性）
+
+Apple TV 的字幕链路尚未通过真机抓包确认。仓库因此提供一个与稳定版完全隔离的候选模块，用来验证 tvOS 是否请求独立的 ASS、SSA、VTT 或 WebVTT 字幕文件：
+
+```text
+https://cdn.jsdelivr.net/gh/bluebearxv/DualSubs.Crunchyroll@main/DualSubs.Crunchyroll.tvOS-Candidate.srmodule
+```
+
+候选模块扩大了匹配范围，但不会修改或替代现有的 `DualSubs.Crunchyroll.srmodule`。它仅处理 `vod-*.crunchyrollcdn.com` 下的独立 `.ass`、`.ssa`、`.vtt` 和 `.webvtt` 响应，扩展名不区分大小写并允许查询参数。它不会处理 `m3u8`、`mp4`、`m4s`、`ts` 或 `aac` 清单和媒体分片。
+
+候选脚本会自动识别 ASS/SSA 与 WebVTT，并从 URL 推断 `en`、`ja`、`es`、`pt`、`fr`、`de` 或 `it`；无法判断时使用 Google Translate 的 `auto`。这是测试模块，不代表已经确认 Apple TV 的真实字幕格式。
+
+### Apple TV 真机测试步骤
+
+1. Universal 模块可以保留，但先在 Shadowrocket 中停用当前稳定版 `DualSubs: Crunchyroll`，避免两个响应脚本同时改写字幕。
+2. 通过上面的 URL 导入并启用 `DualSubs: Crunchyroll tvOS Candidate`。
+3. 开启 Shadowrocket 的 HTTPS 解密，确认 CA 证书已安装并信任，并确认 MITM 主机包含 `*.crunchyrollcdn.com`。
+4. 强制退出 Apple TV 上的 Crunchyroll App，然后重新打开。
+5. 打开测试用的同一集，优先选择英文或日文字幕，连续播放至少 60 秒。
+6. 成功时记录实际命中的 URL、字幕扩展名是 ASS/SSA 还是 VTT/WebVTT，以及是否出现中英双语。
+7. 若仍只有英文，请保存 Shadowrocket 请求日志中的字幕或 manifest URL 和 `Content-Type`；这通常表示 tvOS 使用了尚未覆盖的 HLS 字幕 playlist/分片，下一阶段再根据真实样本增加解析，不应盲目拦截媒体流。
+8. 测试结束后停用候选模块，并重新启用稳定版，恢复平时使用模式。
+
 ## 工作方式
 
 模块只处理 ASS 文件 `[Events]` 中的 `Dialogue:`：
