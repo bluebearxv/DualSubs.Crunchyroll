@@ -1,0 +1,11 @@
+#!name=🍿️ DualSubs: Crunchyroll tvOS Candidate
+#!desc=Crunchyroll tvOS ASS/WebVTT dual subtitles candidate
+#!author=bluebearxv
+#!homepage=https://github.com/bluebearxv/DualSubs.Crunchyroll
+
+[Script]
+Crunchyroll tvOS ASS SSA Candidate = type=http-response, pattern=^https:\/\/vod-[^\/]+\.crunchyrollcdn\.com\/.*\.(?:[aA][sS][sS]|[sS][sS][aA])(?:\?.*)?$, requires-body=1, max-size=0, timeout=60, script-path=https://cdn.jsdelivr.net/gh/bluebearxv/DualSubs.Crunchyroll@main/Scripts/Crunchyroll.tvOS.Subtitle.response.js
+Crunchyroll tvOS WebVTT Candidate = type=http-response, pattern=^https:\/\/vod-[^\/]+\.crunchyrollcdn\.com\/.*\.(?:[vV][tT][tT]|[wW][eE][bB][vV][tT][tT])(?:\?.*)?$, requires-body=1, max-size=0, timeout=60, script-path=https://cdn.jsdelivr.net/gh/bluebearxv/DualSubs.Crunchyroll@main/Scripts/Crunchyroll.tvOS.Subtitle.response.js
+
+[MITM]
+hostname = %APPEND% *.crunchyrollcdn.com
